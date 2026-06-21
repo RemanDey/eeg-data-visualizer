@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-toolbar">
+    <div class="toolbar-group">
+        <div class="upload-zone" id="upload-zone">
+            <span id="upload-label">Drop CSV or click to upload</span>
+            <input type="file" id="file-input" accept=".csv" hidden>
+        </div>
+        <button id="clear-data-btn" class="btn btn-sm" title="Clear uploaded data">Clear</button>
+        <span id="file-status" class="file-status"></span>
+    </div>
+    <div class="toolbar-group" id="stream-group" hidden>
+        <button id="stream-btn" class="btn btn-sm btn-primary">Start Stream</button>
+        <span id="stream-status" class="file-status"></span>
+    </div>
+</div>
+
+<div class="artifact-bar" id="artifact-bar"></div>
+
+<div class="dashboard-controls">
+    <div class="control-group">
+        <label class="control-label">Filter (Hz)</label>
+        <div class="control-row">
+            <input type="number" id="filter-low" class="control-input" value="0.5" min="0" max="50" step="0.5">
+            <span class="sep">—</span>
+            <input type="number" id="filter-high" class="control-input" value="30" min="0" max="50" step="0.5">
+            <button id="apply-filter" class="btn btn-sm btn-primary">Apply</button>
+            <button id="clear-filter" class="btn btn-sm">Reset</button>
+        </div>
+    </div>
+    <div class="control-group">
+        <label class="control-label">Notch Filter</label>
+        <div class="control-row">
+            <select id="notch-freq" class="control-select">
+                <option value="50">50 Hz</option>
+                <option value="60">60 Hz</option>
+            </select>
+            <button id="apply-notch" class="btn btn-sm btn-primary">Apply</button>
+            <button id="clear-notch" class="btn btn-sm">Reset</button>
+        </div>
+    </div>
+    <div class="control-group">
+        <label class="control-label">Playback</label>
+        <div class="control-row">
+            <button id="play-btn" class="btn btn-sm" title="Play">▶</button>
+            <button id="stop-btn" class="btn btn-sm" title="Stop">■</button>
+            <select id="speed-select" class="control-select">
+                <option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+            </select>
+            <span id="playback-pos" class="file-status">0.0s / 10.0s</span>
+        </div>
+    </div>
+</div>
+
+<div id="eeg-chart"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/visualizer.js') }}"></script>
+{% endblock %}

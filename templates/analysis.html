@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="analysis-layout">
+    <section class="card card-full">
+        <h2 class="card-title">Session Metadata</h2>
+        <div class="metadata-form">
+            <div class="form-row">
+                <label>Subject ID</label>
+                <input type="text" id="meta-subject" class="control-input" placeholder="e.g. SUBJ-001">
+            </div>
+            <div class="form-row">
+                <label>Date</label>
+                <input type="date" id="meta-date" class="control-input">
+            </div>
+            <div class="form-row">
+                <label>Condition</label>
+                <select id="meta-condition" class="control-select">
+                    <option value="">—</option>
+                    <option>Eyes Open</option>
+                    <option>Eyes Closed</option>
+                    <option>Task</option>
+                    <option>Resting</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label>Notes</label>
+                <textarea id="meta-notes" class="control-input" rows="2" placeholder="Optional notes"></textarea>
+            </div>
+            <button id="meta-save" class="btn btn-sm btn-primary">Save</button>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">Channel Statistics</h2>
+        <div id="analysis-stats"></div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">Channel Correlation</h2>
+        <div id="correlation-chart" class="chart-box"></div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">Power Spectral Density</h2>
+        <div id="psd-chart" class="chart-box"></div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">Band Power Breakdown</h2>
+        <div id="bandpower-chart" class="chart-box"></div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">Spectrogram</h2>
+        <div class="selector-row">
+            <label for="channel-select">Channel:</label>
+            <select id="channel-select" class="control-select">
+                <option value="F3">F3</option>
+                <option value="F4">F4</option>
+                <option value="Cz">Cz</option>
+            </select>
+        </div>
+        <div id="spectrogram-chart" class="chart-box"></div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">Topographic Head Map</h2>
+        <div class="selector-row">
+            <label for="band-select">Band:</label>
+            <select id="band-select" class="control-select">
+                <option value="delta">Delta</option>
+                <option value="theta">Theta</option>
+                <option value="alpha" selected>Alpha</option>
+                <option value="beta">Beta</option>
+                <option value="gamma">Gamma</option>
+            </select>
+        </div>
+        <div id="topographic-chart" class="chart-box"></div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">Coherence Analysis</h2>
+        <div id="coherence-chart" class="chart-box"></div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">File Comparison</h2>
+        <div class="selector-row">
+            <div class="upload-zone upload-zone-sm" id="compare-zone">
+                <span id="compare-label">Upload comparison CSV</span>
+                <input type="file" id="compare-input" accept=".csv" hidden>
+            </div>
+            <button id="clear-compare-btn" class="btn btn-sm">Clear</button>
+        </div>
+        <div id="compare-status" class="file-status"></div>
+        <div id="compare-chart" class="chart-box" style="display:none"></div>
+    </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/analysis.js') }}"></script>
+{% endblock %}

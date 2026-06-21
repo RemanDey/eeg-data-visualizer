@@ -1,0 +1,396 @@
+/* ── MATLAB-inspired Dark Theme ─────────────────────────────────────────── */
+:root {
+    --bg: #1e1e1e;
+    --card-bg: #252526;
+    --border-color: #3c3c3c;
+    --text-primary: #e0e0e0;
+    --text-secondary: #9d9d9d;
+    --accent: #007acc;
+    --accent-hover: #1a8ad4;
+    --danger: #f14c4c;
+    --success: #4ec9b0;
+    --input-bg: #2d2d2d;
+    --nav-bg: #2d2d2d;
+    --hover-bg: #2a2d2e;
+    --status-bg: #007acc;
+    --matlab-blue: #0072bd;
+    --matlab-orange: #d95319;
+    --matlab-yellow: #edb120;
+    --matlab-purple: #7e2f8e;
+    --matlab-green: #77ac30;
+    --matlab-cyan: #4dbeee;
+}
+
+[data-theme="light"] {
+    --bg: #f0f0f0;
+    --card-bg: #ffffff;
+    --border-color: #c4c4c4;
+    --text-primary: #1e1e1e;
+    --text-secondary: #6e6e6e;
+    --accent: #0066b8;
+    --accent-hover: #005a9e;
+    --danger: #b33a3a;
+    --success: #378a76;
+    --input-bg: #f5f5f5;
+    --nav-bg: #e8e8e8;
+    --hover-bg: #e0e0e0;
+    --status-bg: #0066b8;
+}
+
+/* ── Base ──────────────────────────────────────────────────────────────── */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    font-size: 13px;
+    line-height: 1.5;
+    transition: background 0.2s, color 0.2s;
+}
+
+/* ── Navigation (MATLAB ribbon-style) ──────────────────────────────────── */
+.nav {
+    background: var(--nav-bg);
+    border-bottom: 1px solid var(--border-color);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.nav-inner {
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 0 1rem;
+    display: flex;
+    align-items: center;
+    height: 44px;
+}
+
+.nav-brand {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    margin-right: 1.5rem;
+    letter-spacing: 0;
+    text-transform: uppercase;
+    opacity: 0.85;
+}
+
+.nav-links { display: flex; gap: 0; height: 44px; align-items: stretch; }
+
+.nav-link {
+    color: var(--text-secondary);
+    text-decoration: none;
+    padding: 0 1rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    border-bottom: 2px solid transparent;
+    transition: background 0.1s, color 0.1s, border-color 0.1s;
+    letter-spacing: 0.02em;
+}
+.nav-link:hover { background: var(--hover-bg); color: var(--text-primary); }
+.nav-link.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: transparent;
+}
+
+.nav-right { margin-left: auto; display: flex; align-items: center; }
+
+/* ── Theme toggle ──────────────────────────────────────────────────────── */
+.icon-btn {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    border-radius: 0;
+    padding: 0.3rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s;
+}
+.icon-btn:hover { color: var(--text-primary); }
+
+/* ── Container ─────────────────────────────────────────────────────────── */
+.container {
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: calc(100vh - 44px - 26px);
+}
+
+.content-main { flex: 1; }
+
+/* ── Status bar (MATLAB-style bottom bar) ──────────────────────────────── */
+.status-bar {
+    background: var(--status-bg);
+    color: #fff;
+    font-size: 0.7rem;
+    padding: 0.2rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: 26px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+
+.status-right { margin-left: auto; display: flex; gap: 1rem; }
+
+/* ── Buttons (MATLAB flat style) ───────────────────────────────────────── */
+.btn {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.3rem 0.7rem;
+    border-radius: 0;
+    border: 1px solid var(--border-color);
+    background: var(--card-bg);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background 0.1s, border-color 0.1s;
+    white-space: nowrap;
+    line-height: 1.4;
+}
+.btn:hover { background: var(--hover-bg); border-color: var(--text-secondary); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+/* ── Dashboard toolbar ─────────────────────────────────────────────────── */
+.dashboard-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 0.25rem;
+}
+
+.toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.file-status { font-size: 0.75rem; color: var(--text-secondary); }
+
+/* ── Upload zone ───────────────────────────────────────────────────────── */
+.upload-zone {
+    border: 1px dashed var(--border-color);
+    padding: 0.35rem 0.8rem;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s, color 0.15s;
+}
+.upload-zone:hover { border-color: var(--accent); color: var(--accent); }
+.upload-zone.dragover { border-color: var(--accent); background: rgba(0,122,204,0.08); }
+.upload-zone-sm { padding: 0.25rem 0.6rem; }
+
+/* ── Artifact bar ──────────────────────────────────────────────────────── */
+.artifact-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+.artifact-label { white-space: nowrap; font-size: 0.7rem; }
+.artifact-track {
+    position: relative;
+    flex: 1;
+    height: 6px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+}
+.artifact-seg {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    background: var(--danger);
+    opacity: 0.5;
+}
+
+/* ── Dashboard controls ────────────────────────────────────────────────── */
+.dashboard-controls {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 0.25rem 0;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.control-label {
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.control-row { display: flex; align-items: center; gap: 0.25rem; }
+
+.control-input {
+    background: var(--input-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    padding: 0.3rem 0.5rem;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.78rem;
+    outline: none;
+    transition: border-color 0.15s;
+    border-radius: 0;
+}
+.control-input:focus { border-color: var(--accent); }
+.control-input::placeholder { color: var(--text-secondary); }
+
+.control-select {
+    background: var(--input-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 0;
+    padding: 0.3rem 0.5rem;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.78rem;
+    cursor: pointer;
+    outline: none;
+}
+.control-select:focus { border-color: var(--accent); }
+
+.sep { color: var(--text-secondary); font-size: 0.78rem; }
+
+/* ── EEG chart ─────────────────────────────────────────────────────────── */
+#eeg-chart {
+    flex: 1;
+    min-height: 250px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    padding: 0;
+    width: 100%;
+}
+
+/* ── Analysis layout ───────────────────────────────────────────────────── */
+.analysis-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    align-items: start;
+}
+
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    padding: 0.75rem;
+}
+
+.card-full { grid-column: 1 / -1; }
+
+.card-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 0.5rem;
+    letter-spacing: 0.01em;
+}
+
+.chart-box {
+    width: 100%;
+    min-height: 260px;
+    height: 38vh;
+    max-height: 420px;
+}
+
+@media (max-width: 900px) {
+    .analysis-layout { grid-template-columns: 1fr; }
+    .chart-box { height: 32vh; min-height: 200px; }
+}
+
+/* ── Stats table (MATLAB workspace-style) ──────────────────────────────── */
+.stats-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+    font-family: 'SF Mono', 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+}
+.stats-table thead th {
+    text-align: left;
+    padding: 0.35rem 0.5rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.stats-table tbody td {
+    padding: 0.3rem 0.5rem;
+    border-bottom: 1px solid var(--hover-bg);
+    font-variant-numeric: tabular-nums;
+}
+.stats-table tbody tr:last-child td { border-bottom: none; }
+.stats-table tbody tr:hover { background: var(--hover-bg); }
+
+/* ── Selector row ──────────────────────────────────────────────────────── */
+.selector-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+/* ── Metadata form ─────────────────────────────────────────────────────── */
+.metadata-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 520px;
+}
+
+.form-row { display: flex; align-items: center; gap: 0.5rem; }
+.form-row label {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    min-width: 75px;
+    flex-shrink: 0;
+}
+.form-row .control-input { flex: 1; }
+.form-row .control-select { flex: 1; }
+.form-row textarea.control-input { resize: vertical; }
+
+/* ── Status bar separator ──────────────────────────────────────────────── */
+.status-sep { opacity: 0.5; }
+
+/* ── Plotly overrides (MATLAB-style) ───────────────────────────────────── */
+.js-plotly-plot .plotly .main-svg { border-radius: 0; }
+
+.js-plotly-plot .plotly .user-select-none,
+.js-plotly-plot .plotly svg { font-family: 'Inter', sans-serif !important; }
+
+/* Mode bar styling */
+.js-plotly-plot .plotly .modebar-btn { color: var(--text-secondary) !important; }
+.js-plotly-plot .plotly .modebar-btn:hover { color: var(--text-primary) !important; }
+.js-plotly-plot .plotly .modebar-btn.active { color: var(--accent) !important; }
+
+/* Range slider styling */
+.js-plotly-plot .plotly .rangeslider { background: var(--input-bg) !important; }
+.js-plotly-plot .plotly .rangeslider .rangeslider-mask { fill: var(--input-bg) !important; }
