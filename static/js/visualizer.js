@@ -6,15 +6,19 @@
         notchData: null,
         artifacts: null,
         channels: [],
-        colors: ['#0072bd', '#d95319', '#edb120'],
+        colors: ['#0072bd', '#d95319', '#edb120', '#7e2f8e', '#77ac30', '#4dbeee', '#a2142f', '#0000ff', '#ff69b4', '#00ced1', '#ff8c00', '#32cd32', '#8b4513', '#daa520', '#1e90ff', '#ff1493', '#00fa9a', '#ff4500', '#9370db', '#3cb371', '#f0e68c', '#cd853f', '#b0c4de', '#f08080', '#98fb98'],
         isPlaying: false,
         playbackPos: 0,
         playbackTimer: null,
         streamActive: false,
         streamSource: null,
-        streamBuffer: { time: [], F3: [], F4: [], Cz: [] },
+        streamBuffer: { time: [] },
         uploaded: false,
     };
+
+    function getStreamChannels() {
+        return Object.keys(state.streamBuffer).filter(function (k) { return k !== 'time'; });
+    }
 
     var uploadZone = document.getElementById('upload-zone');
     var fileInput = document.getElementById('file-input');
@@ -279,20 +283,25 @@
 
     streamBtn.addEventListener('click', function () {
         if (state.streamActive) { stopStream(); return; }
-        state.streamBuffer = { time: [], F3: [], F4: [], Cz: [] };
+        state.streamBuffer = { time: [] };
         state.streamActive = true;
         streamBtn.textContent = 'Stop Stream';
         streamStatus.textContent = 'Connecting...';
         state.streamSource = new EventSource('/api/eeg-stream');
         state.streamSource.onmessage = function (e) {
             var chunk = JSON.parse(e.data);
-            ['time', 'F3', 'F4', 'Cz'].forEach(function (k) {
-                state.streamBuffer[k] = state.streamBuffer[k].concat(chunk[k]);
+            var streamChs = Object.keys(chunk).filter(function (k) { return k !== 'time'; });
+            streamChs.forEach(function (ch) {
+                if (!state.streamBuffer[ch]) state.streamBuffer[ch] = [];
+                state.streamBuffer[ch] = state.streamBuffer[ch].concat(chunk[ch]);
             });
+            state.streamBuffer.time = state.streamBuffer.time.concat(chunk.time);
             var maxLen = 1000;
             if (state.streamBuffer.time.length > maxLen) {
-                ['time', 'F3', 'F4', 'Cz'].forEach(function (k) {
-                    state.streamBuffer[k] = state.streamBuffer[k].slice(-maxLen);
+                var n = state.streamBuffer.time.length - maxLen;
+                state.streamBuffer.time = state.streamBuffer.time.slice(-maxLen);
+                streamChs.forEach(function (ch) {
+                    state.streamBuffer[ch] = state.streamBuffer[ch].slice(-maxLen);
                 });
             }
             streamStatus.textContent = state.streamBuffer.time.length + ' samples';
@@ -313,12 +322,13 @@
     function renderStreamChart() {
         var buf = state.streamBuffer;
         if (!buf.time.length) return;
-        var traces = ['F3', 'F4', 'Cz'].map(function (ch, i) {
+        var streamChs = Object.keys(buf).filter(function (k) { return k !== 'time'; });
+        var traces = streamChs.map(function (ch, i) {
             return {
                 x: buf.time, y: buf[ch],
                 type: 'scattergl', mode: 'lines',
                 name: ch,
-                line: { width: 1.5, color: state.colors[i] },
+                line: { width: 1.5, color: state.colors[i % state.colors.length] },
             };
         });
         var tMax = buf.time[buf.time.length - 1];
@@ -345,6 +355,30 @@
         };
         Plotly.react(chartDiv, traces, layout, { responsive: true, displaylogo: false });
     }
+
+    // ── Brain / ICA buttons ────────────────────────────────────────────
+
+    document.getElementById('brain-btn').addEventListener('click', function () {
+        window.location.href = '/analysis';
+    });
+
+    var icaToggleBtn = document.getElementById('ica-toggle-btn');
+    var icaApplied = sessionStorage.getItem('ica-applied');
+    if (icaApplied === 'true') {
+        icaToggleBtn.style.display = 'inline-block';
+    }
+    icaToggleBtn.addEventListener('click', function () {
+        var cleaned = sessionStorage.getItem('ica-cleaned');
+        if (cleaned) {
+            try {
+                var data = JSON.parse(cleaned);
+                state.rawData = data;
+                state.channels = Object.keys(data).filter(function (k) { return k !== 'time' && k !== 'artifacts'; });
+                renderArtifacts();
+                renderChart();
+            } catch (e) {}
+        }
+    });
 
     // ── Init ────────────────────────────────────────────────────────────
 

@@ -63,7 +63,7 @@
         <div id="spectrogram-chart" class="chart-box"></div>
     </section>
 
-    <section class="card">
+    <section class="card card-full">
         <h2 class="card-title">Topographic Head Map</h2>
         <div class="selector-row">
             <label for="band-select">Band:</label>
@@ -81,6 +81,56 @@
     <section class="card">
         <h2 class="card-title">Coherence Analysis</h2>
         <div id="coherence-chart" class="chart-box"></div>
+    </section>
+
+    <section class="card card-full">
+        <h2 class="card-title">ICA Decomposition</h2>
+        <div id="ica-status" class="file-status"></div>
+        <div id="ica-components" class="ica-grid"></div>
+        <div class="ica-controls">
+            <label class="control-label">Mark bad components:</label>
+            <div id="ica-checkboxes" class="ica-checkboxes"></div>
+            <button id="apply-ica-btn" class="btn btn-sm btn-primary">Remove Selected &amp; Apply</button>
+        </div>
+        <div id="ica-cleaned-chart" class="chart-box" style="display:none"></div>
+    </section>
+
+    <section class="card card-full">
+        <h2 class="card-title">3D Head Model</h2>
+        <div class="selector-row">
+            <label>Electrodes:</label>
+            <span id="head-electrodes" class="file-status"></span>
+        </div>
+        <div id="head-model-3d" class="chart-box chart-box-3d"></div>
+    </section>
+
+    <section class="card card-full">
+        <h2 class="card-title">Source Localization</h2>
+        <div id="source-status" class="file-status"></div>
+        <div class="selector-row">
+            <label>Time (s):</label>
+            <input type="range" id="source-time-slider" class="control-range" min="0" max="10" step="0.1" value="0">
+            <span id="source-time-label" class="file-status">0.0s</span>
+        </div>
+        <div id="source-chart" class="chart-box chart-box-3d"></div>
+    </section>
+
+    <section class="card card-full">
+        <h2 class="card-title">Animated Brain Activity</h2>
+        <div id="brain-status" class="file-status"></div>
+        <div class="selector-row">
+            <label for="brain-band-select">Band:</label>
+            <select id="brain-band-select" class="control-select">
+                <option value="delta">Delta</option>
+                <option value="theta">Theta</option>
+                <option value="alpha" selected>Alpha</option>
+                <option value="beta">Beta</option>
+                <option value="gamma">Gamma</option>
+            </select>
+            <button id="brain-animate-btn" class="btn btn-sm btn-primary">Play</button>
+            <span id="brain-frame-label" class="file-status">Frame 0/0</span>
+        </div>
+        <div id="brain-map-chart" class="chart-box chart-box-3d"></div>
     </section>
 
     <section class="card">

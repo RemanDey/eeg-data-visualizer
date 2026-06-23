@@ -12,6 +12,16 @@ from scipy import signal
 from scipy import stats as scipy_stats
 from scipy.interpolate import griddata
 
+from mne_utils import (
+    is_available as mne_available,
+    df_to_raw, raw_to_df, filter_mne, notch_mne,
+    compute_psd_mne, compute_tfr_mne,
+    compute_ica, apply_ica,
+    compute_forward_and_inverse, compute_source_estimate,
+    compute_scalp_surface, get_electrode_3d_positions,
+    interpolate_to_scalp_3d,
+)
+
 app = Flask(__name__)
 app.secret_key = 'eeg-viz-secret-change-in-production'
 app.config['DEBUG'] = True
@@ -19,12 +29,41 @@ app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
-CHANNELS = ['F3', 'F4', 'Cz']
+CHANNELS = [
+    'Fp1', 'Fp2', 'F3', 'F4', 'Fz', 'F1', 'F2',
+    'F7', 'F8', 'FCz',
+    'C3', 'C4', 'Cz', 'C1', 'C2', 'CPz',
+    'T7', 'T8',
+    'P3', 'P4', 'Pz', 'P1', 'P2',
+    'P7', 'P8',
+    'O1', 'O2', 'Oz',
+    'AF3', 'AF4',
+    'PO3', 'PO4',
+]
+
+ELECTRODE_POS = {
+    'Fp1': (-1.2, 1.4), 'Fp2': (1.2, 1.4),
+    'F3': (-1, 1), 'F4': (1, 1), 'Fz': (0, 1.1),
+    'F7': (-1.5, 0.7), 'F8': (1.5, 0.7),
+    'C3': (-1, 0), 'C4': (1, 0), 'Cz': (0, 0),
+    'P3': (-1, -1), 'P4': (1, -1), 'Pz': (0, -1.1),
+    'O1': (-0.8, -1.5), 'O2': (0.8, -1.5), 'Oz': (0, -1.6),
+    'T7': (-1.6, 0), 'T8': (1.6, 0),
+    'P7': (-1.5, -0.7), 'P8': (1.5, -0.7),
+    'F1': (-0.5, 1.1), 'F2': (0.5, 1.1),
+    'C1': (-0.5, 0.4), 'C2': (0.5, 0.4),
+    'P1': (-0.5, -0.4), 'P2': (0.5, -0.4),
+    'FCz': (0, 0.5), 'CPz': (0, -0.5),
+    'AF3': (-0.8, 1.3), 'AF4': (0.8, 1.3),
+    'PO3': (-0.5, -1.3), 'PO4': (0.5, -1.3),
+}
+
 FS = 100
 DURATION = 10
 N_SAMPLES = FS * DURATION
 
-ELECTRODE_POS = {'F3': (-1, 1), 'F4': (1, 1), 'Cz': (0, 0)}
+# Cache for expensive MNE computations, keyed by session file
+_mne_cache = {}
 
 BANDS = {
     'delta': (0.5, 4),
@@ -52,11 +91,75 @@ def _mock_df(seed=42):
     rng = np.random.default_rng(seed)
     t = np.linspace(0, DURATION, N_SAMPLES, endpoint=False)
     df = pd.DataFrame({'time': t})
+
+    REGIONS = {
+        'frontal':  {'channels': ['Fp1','Fp2','F3','F4','Fz','F1','F2','AF3','AF4','FCz'], 'alpha': 3, 'beta': 10, 'theta': 4, 'delta': 1},
+        'occipital':{'channels': ['O1','O2','Oz','PO3','PO4'],                      'alpha': 14, 'beta': 3, 'theta': 2, 'delta': 1},
+        'central':  {'channels': ['C3','C4','Cz','C1','C2','CPz'],                  'alpha': 6, 'beta': 6, 'theta': 2, 'delta': 1},
+        'temporal': {'channels': ['T7','T8','F7','F8','P7','P8'],                   'alpha': 4, 'beta': 5, 'theta': 3, 'delta': 1},
+        'parietal': {'channels': ['P3','P4','Pz','P1','P2'],                         'alpha': 9, 'beta': 5, 'theta': 2, 'delta': 1},
+    }
+
+    # Generate base signals with per-channel frequency variation
+    base = {}
     for ch in CHANNELS:
-        alpha = 10 * np.sin(2 * np.pi * 10 * t)
-        beta = 5 * np.sin(2 * np.pi * 20 * t)
-        noise = rng.normal(0, 1.5, len(t))
-        df[ch] = alpha + beta + noise
+        ch_alpha_freq = 8 + rng.uniform(0, 5)
+        ch_beta_freq = 13 + rng.uniform(0, 12)
+        ch_theta_freq = 4 + rng.uniform(0, 3)
+        ch_delta_freq = 0.5 + rng.uniform(0, 2)
+
+        region = None
+        for r, info in REGIONS.items():
+            if ch in info['channels']:
+                region = info
+                break
+        if region is None:
+            amp_a, amp_b, amp_t, amp_d = 5, 5, 2, 1
+        else:
+            amp_a, amp_b, amp_t, amp_d = region['alpha'], region['beta'], region['theta'], region['delta']
+
+        sig = (amp_a * np.sin(2 * np.pi * ch_alpha_freq * t) +
+               amp_b * np.sin(2 * np.pi * ch_beta_freq * t) +
+               amp_t * np.sin(2 * np.pi * ch_theta_freq * t) +
+               amp_d * np.sin(2 * np.pi * ch_delta_freq * t) +
+               rng.normal(0, 1.5, len(t)))
+        base[ch] = sig
+
+    # Add spatial correlation: blend each channel with nearest neighbors
+    pos_list = [(ch,) for ch in CHANNELS]
+    for i, ch in enumerate(CHANNELS):
+        if ch not in ELECTRODE_POS:
+            continue
+        xi, yi = ELECTRODE_POS[ch]
+        neighbors = []
+        for j, other in enumerate(CHANNELS):
+            if other == ch or other not in ELECTRODE_POS:
+                continue
+            xj, yj = ELECTRODE_POS[other]
+            dist = np.hypot(xi - xj, yi - yj)
+            if dist < 1.5:
+                neighbors.append((other, dist))
+        if neighbors:
+            total_inv = sum(1 / (d + 0.1) for _, d in neighbors)
+            blended = base[ch] * 0.7
+            for other, dist in neighbors:
+                weight = 0.3 * (1 / (dist + 0.1)) / total_inv
+                blended += weight * base[other]
+            df[ch] = blended.tolist()
+        else:
+            df[ch] = base[ch].tolist()
+
+    # Synthesize occasional artifacts on frontal channels
+    for ch in ['Fp1', 'Fp2', 'F3', 'F4', 'F7', 'F8']:
+        idx = rng.integers(50, N_SAMPLES - 60)
+        w = rng.integers(5, 20)
+        vals = df[ch]
+        artifact = rng.normal(60, 15, w).tolist()
+        for k in range(w):
+            if idx + k < len(vals):
+                vals[idx + k] = (vals[idx + k] + artifact[k])
+        df[ch] = vals
+
     return df
 
 
@@ -73,6 +176,24 @@ def _synthesize_artifact(df, ch='F3'):
         width = rng.integers(10, 30)
         y[pos:pos + width] += rng.normal(60, 15, width)
     return y
+
+
+def _get_raw(file_key='current_file'):
+    if not mne_available():
+        return None, None, None
+    df = get_eeg_dataframe(file_key)
+    chs = get_data_channels(df)
+    if not chs:
+        return None, None, None
+    t = df['time'].values
+    dt = t[1] - t[0]
+    sfreq = 1.0 / dt
+    raw = df_to_raw(df, chs, sfreq)
+    return raw, chs, sfreq
+
+
+def _clear_mne_cache():
+    _mne_cache.clear()
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────
@@ -111,6 +232,7 @@ def upload_file():
     f.save(os.path.join(app.config['UPLOAD_FOLDER'], name))
     session['current_file'] = name
     session.pop('compare_file', None)
+    _clear_mne_cache()
     return jsonify({'success': True, 'filename': name})
 
 
@@ -451,17 +573,18 @@ def eeg_stream():
         rng = np.random.default_rng()
         t_val = 0.0
         while True:
-            samples = {'time': [], 'F3': [], 'F4': [], 'Cz': []}
+            samples = {'time': []}
+            for ch in CHANNELS:
+                samples[ch] = []
             for _ in range(5):
-                alpha = 10 * np.sin(2 * np.pi * 10 * t_val)
-                beta = 5 * np.sin(2 * np.pi * 20 * t_val)
-                n3 = rng.normal(0, 1.5)
-                n4 = rng.normal(0, 1.5)
-                nz = rng.normal(0, 1.5)
                 samples['time'].append(t_val)
-                samples['F3'].append(alpha + beta + n3)
-                samples['F4'].append(alpha + beta + n4)
-                samples['Cz'].append(alpha + beta + nz)
+                for ch in CHANNELS:
+                    freq_a = 8 + (hash(ch) % 50) / 10
+                    freq_b = 13 + (hash(ch + 'b') % 120) / 10
+                    sig = (8 * np.sin(2 * np.pi * freq_a * t_val) +
+                           4 * np.sin(2 * np.pi * freq_b * t_val) +
+                           rng.normal(0, 1.5))
+                    samples[ch].append(round(sig, 4))
                 t_val = round(t_val + 0.01, 3)
             yield f'data: {json.dumps(samples)}\n\n'
             time.sleep(0.05)
@@ -506,6 +629,169 @@ def eeg_compare():
         'file1': {'frequencies': f1, 'psd': p1, 'channels': chs1},
         'file2': {'frequencies': f2, 'psd': p2, 'channels': chs2},
     })
+
+
+# ── MNE: ICA ───────────────────────────────────────────────────────────────
+
+@app.route('/api/eeg-ica')
+def eeg_ica():
+    raw, chs, sfreq = _get_raw()
+    if raw is None:
+        return jsonify({'error': 'MNE not available or no data', 'mne_available': mne_available()}), 400
+    cache_key = f'ica_{session.get("current_file", "mock")}'
+    if cache_key not in _mne_cache:
+        result = compute_ica(raw)
+        if result is None:
+            return jsonify({'error': 'ICA computation failed'}), 500
+        _mne_cache[cache_key] = result
+    ica_data = _mne_cache[cache_key]
+    ica_data['mne_available'] = True
+    return jsonify(ica_data)
+
+
+@app.route('/api/eeg-ica-apply', methods=['POST'])
+def eeg_ica_apply():
+    raw, chs, sfreq = _get_raw()
+    if raw is None:
+        return jsonify({'error': 'MNE not available or no data'}), 400
+    body = request.get_json(force=True)
+    exclude = body.get('exclude', [])
+    raw_clean, _ = apply_ica(raw, exclude)
+    if raw_clean is None:
+        return jsonify({'error': 'ICA application failed'}), 500
+    df = raw_to_df(raw_clean, chs)
+    return jsonify({
+        'mne_available': True,
+        'time': df['time'],
+        'channels': {ch: df[ch] for ch in chs},
+        'exclude': exclude,
+    })
+
+
+# ── MNE: Head Model ────────────────────────────────────────────────────────
+
+@app.route('/api/eeg-head-model')
+def eeg_head_model():
+    raw, chs, sfreq = _get_raw()
+    scalp = compute_scalp_surface()
+    result = {'scalp': scalp, 'electrodes': [], 'mne_available': mne_available()}
+    if raw is not None:
+        elec_3d = get_electrode_3d_positions(raw)
+        result['electrodes'] = [
+            {'name': ch, **elec_3d[ch]}
+            for ch in chs if ch in elec_3d
+        ]
+    if not result['electrodes']:
+        result['electrodes'] = [
+            {'name': ch, 'x': 0, 'y': 0, 'z': 0}
+            for ch in chs
+        ]
+    return jsonify(result)
+
+
+# ── MNE: Source Localization ───────────────────────────────────────────────
+
+@app.route('/api/eeg-source-localization')
+def eeg_source_localization():
+    raw, chs, sfreq = _get_raw()
+    if raw is None:
+        return jsonify({'error': 'MNE not available or no data'}), 400
+    cache_key = f'fwd_inv_{session.get("current_file", "mock")}'
+    if cache_key not in _mne_cache:
+        fwd, inv = compute_forward_and_inverse(raw)
+        if fwd is None or inv is None:
+            return jsonify({'error': 'Source localization requires ≥5 channels with valid 3D electrode positions. Current data is insufficient.', 'mne_available': True}), 400
+        _mne_cache[cache_key] = {'fwd': fwd, 'inv': inv}
+    fwd = _mne_cache[cache_key]['fwd']
+    inv = _mne_cache[cache_key]['inv']
+    stc = compute_source_estimate(raw, fwd, inv)
+    if stc is None:
+        return jsonify({'error': 'Source localization requires more channels (≥5) with known 3D positions. Current data has insufficient channels for stable source estimation.', 'mne_available': True}), 400
+    stc['mne_available'] = True
+    return jsonify(stc)
+
+
+# ── MNE: Brain Map (3D animated scalp activity) ────────────────────────────
+
+@app.route('/api/eeg-brain-map')
+def eeg_brain_map():
+    band = request.args.get('band', 'alpha')
+    lo, hi = BANDS.get(band, (8, 13))
+    df = get_eeg_dataframe()
+    chs = get_data_channels(df)
+    t = df['time'].values
+    dt = t[1] - t[0]
+    sfreq = 1.0 / dt
+    raw, _, _ = _get_raw()
+
+    # Compute band power per channel in sliding windows
+    win_len = int(sfreq)
+    step = int(sfreq // 4)
+    n_windows = (len(t) - win_len) // step
+    if n_windows < 1:
+        n_windows = 1
+
+    window_centers = []
+    band_power_frames = []
+    for wi in range(n_windows):
+        start = wi * step
+        end = start + win_len
+        if end > len(t):
+            break
+        window_centers.append(float((t[start] + t[end - 1]) / 2))
+        frame = {}
+        for ch in chs:
+            seg = df[ch].values[start:end] - np.mean(df[ch].values[start:end])
+            fft_vals = np.fft.rfft(seg)
+            freqs_ch = np.fft.rfftfreq(len(seg), dt)
+            power = np.abs(fft_vals) ** 2
+            mask = (freqs_ch >= lo) & (freqs_ch <= hi)
+            frame[ch] = float(np.sum(power[mask]))
+        band_power_frames.append(frame)
+
+    # Get 3D positions for scalp interpolation
+    electrode_positions = {}
+    if raw is not None:
+        elec_3d = get_electrode_3d_positions(raw)
+        for ch in chs:
+            if ch in elec_3d:
+                electrode_positions[ch] = elec_3d[ch]
+    for ch in chs:
+        if ch not in electrode_positions and ch in ELECTRODE_POS:
+            x, y = ELECTRODE_POS[ch]
+            electrode_positions[ch] = {'x': x * 0.08, 'y': y * 0.08, 'z': 0.05}
+
+    scalp = compute_scalp_surface()
+    vertex_frames = []
+    for frame in band_power_frames:
+        vals = interpolate_to_scalp_3d(electrode_positions, frame, scalp['vertices'])
+        vertex_frames.append(vals)
+
+    return jsonify({
+        'mne_available': mne_available(),
+        'band': band,
+        'scalp': scalp,
+        'times': window_centers,
+        'frames': vertex_frames,
+        'electrodes': [
+            {'name': ch, 'x': electrode_positions[ch]['x'], 'y': electrode_positions[ch]['y'], 'z': electrode_positions[ch]['z']}
+            for ch in chs if ch in electrode_positions
+        ],
+    })
+
+
+# ── MNE: Enhanced PSD ─────────────────────────────────────────────────────
+
+@app.route('/api/eeg-psd-mne')
+def eeg_psd_mne():
+    raw, chs, sfreq = _get_raw()
+    if raw is None:
+        return jsonify({'error': 'MNE not available or no data'}), 400
+    psd_result = compute_psd_mne(raw)
+    if psd_result is None:
+        return jsonify({'error': 'MNE PSD computation failed'}), 500
+    psd_result['mne_available'] = True
+    return jsonify(psd_result)
 
 
 if __name__ == '__main__':

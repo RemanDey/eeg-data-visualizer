@@ -279,7 +279,7 @@ body {
 /* ── EEG chart ─────────────────────────────────────────────────────────── */
 #eeg-chart {
     flex: 1;
-    min-height: 250px;
+    min-height: 450px;
     background: var(--card-bg);
     border: 1px solid var(--border-color);
     padding: 0;
@@ -394,3 +394,61 @@ body {
 /* Range slider styling */
 .js-plotly-plot .plotly .rangeslider { background: var(--input-bg) !important; }
 .js-plotly-plot .plotly .rangeslider .rangeslider-mask { fill: var(--input-bg) !important; }
+
+/* ── 3D chart boxes ──────────────────────────────────────────────────────── */
+.chart-box-3d {
+    min-height: 420px;
+    height: 60vh;
+    max-height: 600px;
+}
+
+/* ── ICA grid ────────────────────────────────────────────────────────────── */
+.ica-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+.ica-component {
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    padding: 0.4rem;
+}
+.ica-component h4 {
+    font-size: 0.75rem;
+    color: var(--text-primary);
+    margin-bottom: 0.25rem;
+    font-weight: 500;
+}
+.ica-component .ica-topo {
+    width: 100%;
+    height: 120px;
+}
+.ica-component .ica-ts {
+    width: 100%;
+    height: 60px;
+}
+.ica-checkboxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.3rem 0;
+}
+.ica-checkboxes label {
+    font-size: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    cursor: pointer;
+    color: var(--text-secondary);
+}
+.ica-checkboxes input[type="checkbox"] { cursor: pointer; }
+
+/* ── Range slider ────────────────────────────────────────────────────────── */
+.control-range {
+    width: 200px;
+    accent-color: var(--accent);
+    background: var(--input-bg);
+    cursor: pointer;
+}
+.control-range:focus { outline: none; }
